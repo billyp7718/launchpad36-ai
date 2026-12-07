@@ -9,6 +9,21 @@ export function normalizeRelationshipStatus(value,fallback='UNCONFIRMED'){
   return BUYER_RELATIONSHIP_STATUSES.has(normalized)?normalized:fallback;
 }
 
+const categoryRole='(?:category (?:manager|director|lead|merchant|buyer)|(?:merchandising|merchandise) (?:manager|director|lead)|(?:director|head) of merchandising|(?:divisional|general) merchandise manager|dmm|gmm|buyer|merchant)';
+const seniority='(?:(?:senior|sr\\.?|associate|assistant|lead|principal) )*';
+const categoryAfterRole=new RegExp(`^${seniority}${categoryRole}(?:(?:\\s+(?:for|of)\\s+|\\s*[,–—:]\\s*|\\s+-\\s+)(.+)|\\s*\\(\\s*(.+)\\))$`,'i');
+const categoryBeforeRole=new RegExp(`^${seniority}(.+?) ${seniority}${categoryRole}$`,'i');
+const nonspecificScope=/^(?:global|international|national|regional|local|north america|united states|usa|us|uk|general|general\s*\/\s*unknown|unknown|unconfirmed|n\/?a|retail|corporate|divisional|operations|merchandise|merchandising|category|private label|own brands?|e-?commerce|online|stores?|senior|associate|assistant|lead|principal|[ivx]+|\d+)$/i;
+
+export function buyerCategoryFromTitle(title,organization=''){
+  const value=clean(title,180);
+  const suffix=value.match(categoryAfterRole);
+  const scope=clean(suffix?.[1]||suffix?.[2]||value.match(categoryBeforeRole)?.[1],120);
+  if(!scope||nonspecificScope.test(scope)||key(scope)===key(organization))return '';
+  if(!/\p{L}/u.test(scope)||/^to the$/i.test(scope)||/\b(?:former|previous|at|head of|vice president|vp|manager|buyer|merchant|intern|consultant|director|purchasing|procurement|sourcing|category management)\b/i.test(scope))return '';
+  return scope;
+}
+
 export function detectBuyerRelationshipChange(previous={},next={}){
   if(!previous?.id)return normalizeRelationshipStatus(next.category_verification_status)==='VERIFIED'?'NEW_CATEGORY_BUYER':'OBSERVED';
   const employment=normalizeRelationshipStatus(next.employment_verification_status);

@@ -1,3 +1,5 @@
+import { buyerCategoryFromTitle } from './_buyer-relationships.js';
+
 const APOLLO_SEARCH='https://api.apollo.io/api/v1/mixed_people/api_search';
 const APOLLO_BULK_MATCH='https://api.apollo.io/api/v1/people/bulk_match';
 const clean=(value,max=300)=>String(value||'').replace(/\s+/g,' ').trim().slice(0,max);
@@ -22,7 +24,14 @@ export function normalizeApolloPeople(payload={}){
     const name=clean(row.name||[row.first_name,row.last_name].filter(Boolean).join(' '),160),title=clean(row.title,180),id=clean(row.id||row.person_id,100),linkedin=clean(row.linkedin_url,500);
     if(!name||!title||!id)continue;
     const key=`${name}|${title}`.toLowerCase();if(seen.has(key))continue;seen.add(key);
-    people.push({id,name,title,organization:clean(row.organization?.name||row.organization_name,180),linkedin,source_url:linkedin||`https://app.apollo.io/#/people/${encodeURIComponent(id)}`,source_label:'Apollo People Search',source_type:'apollo_people_search',confidence:82,verification_status:'REVIEW_REQUIRED',email:'',email_status:'',match_confidence:'',contact_basis:'Current-employer and title match returned by Apollo People Search.'});
+    const organization=clean(row.organization?.name||row.organization_name,180);
+    const apolloProfile=`https://app.apollo.io/#/people/${encodeURIComponent(id)}`;
+    const categoryScope=buyerCategoryFromTitle(title,organization);
+    const categoryEvidence=categoryScope?{
+      category_scope:categoryScope,category_evidence_url:apolloProfile,category_evidence_quote:title,
+      category_evidence_source:'Apollo listed job title',category_verification_status:'PROBABLE',category_confidence:60
+    }:{};
+    people.push({id,name,title,organization,linkedin,source_url:linkedin||apolloProfile,source_label:'Apollo People Search',source_type:'apollo_people_search',confidence:82,verification_status:'REVIEW_REQUIRED',email:'',email_status:'',match_confidence:'',contact_basis:'Current-employer and title match returned by Apollo People Search.',...categoryEvidence});
   }
   return people.slice(0,50);
 }
