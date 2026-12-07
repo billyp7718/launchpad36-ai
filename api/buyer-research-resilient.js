@@ -9,6 +9,7 @@ async function withContactWaterfall(payload,organization_id,tenant_id){
   try{
     const contact_enrichment=await enrichBuyerContacts({organizationId:organization_id,tenantId:tenant_id});
     payload.research=payload.research||{};payload.research.buyer_sources=payload.research.buyer_sources||{};
+    payload.research.category_evidence_count=(payload.research.category_evidence_count||0)+(contact_enrichment.category_evidence_added||0);
     payload.research.buyer_sources.contact_waterfall={status:contact_enrichment.status,total_buyers:contact_enrichment.total_buyers||0,total_with_email:contact_enrichment.total_with_email||0,emails_added:contact_enrichment.emails_added||0,buyers_added:contact_enrichment.added||0,categories_searched:contact_enrichment.categories_searched||[],apollo:contact_enrichment.apollo||{},public_email:contact_enrichment.public_email||{}};
     payload.buyers=contact_enrichment.buyers||payload.buyers||[];
     return payload;

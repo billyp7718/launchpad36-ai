@@ -2,10 +2,55 @@
   const priorRenderAccount360=window.renderAccount360;
   const accountStyle=document.createElement('style');accountStyle.textContent='.l36-account-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.l36-action-menu{position:relative}.l36-action-menu summary{list-style:none}.l36-action-menu summary::-webkit-details-marker{display:none}.l36-action-menu[open] .l36-action-menu-panel{display:grid}.l36-action-menu-panel{position:absolute;z-index:20;right:0;top:calc(100% + 6px);display:none;gap:6px;min-width:190px;padding:9px;border:1px solid #d6e1ed;border-radius:12px;background:#fff;box-shadow:0 14px 38px rgba(18,49,85,.18)}.l36-action-menu-panel .btn{text-align:left;width:100%}.l36-account-buyer-list{display:grid;gap:3px}.l36-account-category-list{display:flex;flex-wrap:wrap;gap:4px}.l36-next-action{max-width:220px}@media(max-width:760px){.l36-action-menu-panel{left:0;right:auto}}';document.head.appendChild(accountStyle);
 
-  function buyerCategory(b){const status=String(b?.category_verification_status||'UNCONFIRMED').toUpperCase();return status==='UNCONFIRMED'?'Unconfirmed':`${String(b?.category_scope||'Unconfirmed').trim()||'Unconfirmed'}${['STALE','CONFLICTING'].includes(status)?' (historical)':''}`}
+  function categoryStatus(buyer){
+    const employmentStatus=String(buyer?.employment_verification_status||'').trim().toUpperCase();
+    if(['STALE','CONFLICTING'].includes(employmentStatus))return employmentStatus;
+    return String(buyer?.category_verification_status||'UNCONFIRMED').trim().toUpperCase();
+  }
+  const categoryScope=buyer=>[buyer?.category_scope,buyer?.category]
+    .map(value=>String(value||'').trim())
+    .find(value=>value&&!/^(?:unconfirmed|unknown|general\s*\/\s*unknown|not confirmed|n\/a|—)$/i.test(value))||'';
+
+  function buyerCategory(buyer){
+    const scope=categoryScope(buyer);
+    if(!scope)return '';
+    const qualifier={VERIFIED:'',PROBABLE:'probable',REVIEW_REQUIRED:'needs review',STALE:'historical',CONFLICTING:'conflicting evidence'}[categoryStatus(buyer)]??'unconfirmed';
+    return qualifier?`${scope} (${qualifier})`:scope;
+  }
+
+  function categoryCoverage(buyers){
+    const categories=new Map();
+    let needsReview=0;
+    for(const buyer of buyers){
+      const scope=categoryScope(buyer),status=categoryStatus(buyer);
+      if(!scope||!['VERIFIED','PROBABLE'].includes(status)){
+        needsReview++;
+        continue;
+      }
+      const key=scope.toLowerCase();
+      if(!categories.has(key)||status==='VERIFIED')categories.set(key,{scope,status});
+    }
+    const scopes=[...categories.values()];
+    const verified=scopes.filter(row=>row.status==='VERIFIED').length;
+    return {
+      summary:`${verified} verified ${verified===1?'category':'categories'} · ${scopes.length-verified} probable · ${needsReview} ${needsReview===1?'buyer needs':'buyers need'} category review`,
+      labels:scopes.map(({scope,status})=>status==='PROBABLE'?`${scope} (probable)`:scope)
+    };
+  }
+
+  function categoryRefreshNotice(research={}){
+    const count=Number(research.category_evidence_count);
+    const notes=[];
+    if(count>0)notes.push(`This refresh found category evidence for ${count} ${count===1?'buyer':'buyers'}.`);
+    if(count===0)notes.push('This refresh found no buyer-category evidence.');
+    if(['ERROR','NOT_CONFIGURED','RETRY_EXHAUSTED'].includes(research.buyer_sources?.openai_web_search?.status)){
+      notes.push('OpenAI web research was unavailable during this refresh.');
+    }
+    return notes.join(' ');
+  }
   function buyerCoverageHtml(buyers=[],compact=false){
     if(!buyers.length)return '<div class="empty">No saved buyer contacts yet.</div>';
-    const rows=buyers.map(b=>`<div class="item" style="margin-bottom:8px"><div class="workspaceTop"><div><b>${esc(b.name||'Unknown buyer')}</b><div class="muted">${esc(b.title||'Title not available')}</div><div class="muted"><b>Department:</b> ${esc(b.department||'Unconfirmed')} · <b>Category:</b> ${esc(buyerCategory(b))}</div></div><span class="badge">${esc(String(b.buyer_role||'UNCONFIRMED').replaceAll('_',' '))}</span></div>${compact?'':`<div class="contactLinks">${b.email?`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`:'<span class="muted">Email not found</span>'}${b.phone?`<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`:'<span class="muted">Phone not found</span>'}${b.linkedin?`<a href="${esc(b.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>`:''}</div><div class="muted" style="margin-top:5px">Identity ${Number(b.identity_confidence??b.confidence)||0}% · ${esc((b.verification_status||b.status||'REVIEW_REQUIRED').replaceAll('_',' '))} · Category ${Number(b.category_confidence)||0}% · ${esc(String(b.category_verification_status||'UNCONFIRMED').replaceAll('_',' '))}</div>`}</div>`).join('');
+    const rows=buyers.map(b=>`<div class="item" style="margin-bottom:8px"><div class="workspaceTop"><div><b>${esc(b.name||'Unknown buyer')}</b><div class="muted">${esc(b.title||'Title not available')}</div><div class="muted"><b>Department:</b> ${esc(b.department||'Unconfirmed')} · <b>Category:</b> ${esc(buyerCategory(b)||'Unconfirmed')}</div></div><span class="badge">${esc(String(b.buyer_role||'UNCONFIRMED').replaceAll('_',' '))}</span></div>${compact?'':`<div class="contactLinks">${b.email?`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`:'<span class="muted">Email not found</span>'}${b.phone?`<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`:'<span class="muted">Phone not found</span>'}${b.linkedin?`<a href="${esc(b.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>`:''}</div><div class="muted" style="margin-top:5px">Identity ${Number(b.identity_confidence??b.confidence)||0}% · ${esc((b.verification_status||b.status||'REVIEW_REQUIRED').replaceAll('_',' '))} · Category ${Number(b.category_confidence)||0}% · ${esc(categoryStatus(b).replaceAll('_',' '))}</div>`}</div>`).join('');
     return rows;
   }
 
@@ -15,37 +60,44 @@
 
   window.refreshAllAccountBuyers=async function(orgId){
     const d=state.__account360;if(!d||String(d.org?.id)!==String(orgId))return;
-    const button=$('l36RefreshAllBuyers');if(button){button.disabled=true;button.textContent='Researching + Enriching Buyers…'}
+    const button=$('l36RefreshAllBuyers'),buttonLabel=button?.textContent;
+    if(button){button.disabled=true;button.textContent='Researching + Enriching Buyers…'}
     try{
       const website=d.org?.source_url||d.org?.domain||'';
       const result=await api('/api/buyer-research-resilient',{method:'POST',body:JSON.stringify({organization_id:orgId,website})});
       const saved=await api(`/api/buyers?organization_id=${encodeURIComponent(orgId)}`);
-      state.__account360.buyers=saved.buyers||result.buyers||[];
-      const org=(state.orgs||[]).find(x=>String(x.id)===String(orgId));if(org)org.buyers=state.__account360.buyers;
-      const wf=result?.research?.buyer_sources?.contact_waterfall||{};
-      renderAccount360('buyers');
-      toast(`${state.__account360.buyers.length} buyers · ${Number(wf.total_with_email)||state.__account360.buyers.filter(x=>x.email).length} with email · ${Number(wf.emails_added)||0} new email(s)`);
-    }catch(e){toast(e.message||'Buyer research failed');if(button){button.disabled=false;button.textContent='Refresh All Buyers'}}
+      const buyers=saved.buyers||result.buyers||[];
+      d.buyers=buyers;
+      d.buyerCategoryRefreshNotice=categoryRefreshNotice(result.research);
+      const org=(state.orgs||[]).find(x=>String(x.id)===String(orgId));if(org)org.buyers=buyers;
+      if(state.__account360===d)renderAccount360('buyers');
+      const emailCount=buyers.filter(buyer=>buyer.email).length;
+      const addedEmails=Number(result.research?.buyer_sources?.contact_waterfall?.emails_added)||0;
+      toast(`${buyers.length} ${buyers.length===1?'buyer':'buyers'} · ${categoryCoverage(buyers).summary} · ${emailCount} with email · ${addedEmails} new`);
+    }catch(e){toast(e.message||'Buyer research failed')}
+    finally{if(button){button.disabled=false;button.textContent=buttonLabel}}
   };
 
   if(typeof priorRenderAccount360==='function'){
     window.renderAccount360=function(tab='overview'){
       priorRenderAccount360(tab);
-      const d=state.__account360;if(!d)return;const buyers=d.buyers||[],org=d.org||{};
+      const d=state.__account360;if(!d||!['overview','buyers'].includes(tab))return;
+      const buyers=d.buyers||[],org=d.org||{},coverage=categoryCoverage(buyers);
+      const summaryText=`${buyers.length} saved ${buyers.length===1?'buyer':'buyers'} · ${coverage.summary} · ${buyers.filter(b=>b.email).length} with email`;
+      const notice=d.buyerCategoryRefreshNotice?`<p class="muted" role="status">${esc(d.buyerCategoryRefreshNotice)}</p>`:'';
       if(tab==='overview'){
         const heading=[...document.querySelectorAll('#modalCard h3')].find(x=>x.textContent.trim()==='Primary buyer');
         if(heading){
           const card=heading.closest('.card');
-          const emailCount=buyers.filter(b=>b.email).length;
-          card.innerHTML=`<div class="workspaceTop"><div><h3 style="margin:0">Buyer coverage</h3><p class="muted">${buyers.length} saved buyer${buyers.length===1?'':'s'} across ${new Set(buyers.map(buyerCategory)).size} category scope${new Set(buyers.map(buyerCategory)).size===1?'':'s'} · ${emailCount} with email.</p></div><button id="l36RefreshAllBuyers" class="btn ghost" onclick="refreshAllAccountBuyers('${esc(org.id)}')">Refresh + Enrich Buyers</button></div>${buyerCoverageHtml(buyers,false)}<button class="btn secondary" onclick="renderAccount360('buyers')">Open Buyer Intelligence</button>`;
+          card.innerHTML=`<div class="workspaceTop"><div><h3 style="margin:0">Buyer coverage</h3><p class="muted">${esc(summaryText)}</p>${notice}</div><button id="l36RefreshAllBuyers" class="btn ghost" onclick="refreshAllAccountBuyers('${esc(org.id)}')">Refresh + Enrich Buyers</button></div>${buyerCoverageHtml(buyers,false)}<button class="btn secondary" onclick="renderAccount360('buyers')">Open Buyer Intelligence</button>`;
         }
       }
       if(tab==='buyers'){
         const tabs=document.querySelector('#modalCard .l36-account-tabs');
         if(tabs){
           const summary=document.createElement('div');summary.className='callout';summary.style.marginBottom='12px';
-          const categories=[...new Set(buyers.map(buyerCategory))],emailCount=buyers.filter(b=>b.email).length;
-          summary.innerHTML=`<div class="workspaceTop"><div><b>Buyer Coverage</b><p class="muted">${buyers.length} saved buyer${buyers.length===1?'':'s'} · ${emailCount} with email · ${categories.length} category scope${categories.length===1?'':'s'}${categories.length?` · ${categories.map(c=>esc(c)).join(' · ')}`:''}</p></div><button id="l36RefreshAllBuyers" class="btn dark" onclick="refreshAllAccountBuyers('${esc(org.id)}')">Refresh + Enrich Buyers</button></div>`;
+          const labels=coverage.labels.length?`<p class="muted">${esc(coverage.labels.join(' · '))}</p>`:'';
+          summary.innerHTML=`<div class="workspaceTop"><div><b>Buyer Coverage</b><p class="muted">${esc(summaryText)}</p>${labels}${notice}</div><button id="l36RefreshAllBuyers" class="btn dark" onclick="refreshAllAccountBuyers('${esc(org.id)}')">Refresh + Enrich Buyers</button></div>`;
           tabs.insertAdjacentElement('afterend',summary);
         }
       }
