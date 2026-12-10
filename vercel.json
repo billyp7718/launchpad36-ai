@@ -1,29 +1,59 @@
 {
   "functions": {
-    "api/lead-generation.js": { "maxDuration": 240 },
-    "api/lead-generation-email.js": { "maxDuration": 60 },
-    "api/account-research.js": { "maxDuration": 240 },
-    "api/buyer-intelligence.js": { "maxDuration": 240 },
-    "api/buyer-deep-search.js": { "maxDuration": 240 },
-    "api/commercial-account-deep-search.js": { "maxDuration": 240 },
-    "api/buyer-research-runner.js": { "maxDuration": 240 },
-    "api/buyer-research-runner-tick.js": { "maxDuration": 240 }
+    "api/lead-generation.js": {
+      "maxDuration": 240
+    },
+    "api/lead-generation-email.js": {
+      "maxDuration": 60
+    },
+    "api/account-research.js": {
+      "maxDuration": 240
+    },
+    "api/buyer-intelligence.js": {
+      "maxDuration": 240
+    },
+    "api/buyer-deep-search.js": {
+      "maxDuration": 240
+    },
+    "api/commercial-account-deep-search.js": {
+      "maxDuration": 240
+    },
+    "api/buyer-research-runner.js": {
+      "maxDuration": 240
+    },
+    "api/buyer-research-runner-tick.js": {
+      "maxDuration": 240
+    },
+    "api/crm-buyer-sync.js": {
+      "maxDuration": 300
+    }
   },
   "routes": [
-    { "src": "^/$", "dest": "/api/app-shell" },
-    { "handle": "filesystem" }
+    {
+      "src": "^/$",
+      "dest": "/api/app-shell"
+    },
+    {
+      "handle": "filesystem"
+    }
   ],
   "headers": [
     {
       "source": "/",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
       ]
     },
     {
       "source": "/index.html",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
       ]
     }
   ],
@@ -43,6 +73,10 @@
     {
       "path": "/api/buyer-research-runner-tick",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/crm-buyer-sync",
+      "schedule": "0 12,13 * * *"
     }
   ]
 }
